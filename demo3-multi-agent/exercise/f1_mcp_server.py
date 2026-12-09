@@ -202,10 +202,15 @@ def _format_lap_time(seconds: float) -> str:
 def _build_events(year: int | None = None) -> tuple[date, list[dict[str, Any]]]:
     ref = _reference_date()
     historical = year is not None and year < ref.year
+    future = year is not None and year > ref.year
 
     if historical:
         first_may = date(year, 5, 1)
         anchor_sunday = first_may + timedelta(days=(6 - first_may.weekday()) % 7) + timedelta(weeks=6)
+    elif future:
+        first_march = date(year, 3, 1)
+        first_sunday_march = first_march + timedelta(days=(6 - first_march.weekday()) % 7)
+        anchor_sunday = first_sunday_march + timedelta(weeks=7)
     else:
         anchor_sunday = _next_race_sunday(ref)
 
@@ -214,8 +219,10 @@ def _build_events(year: int | None = None) -> tuple[date, list[dict[str, Any]]]:
         race_day = anchor_sunday + timedelta(weeks=entry["offset_weeks"])
         fp_day = race_day - timedelta(days=2)
         quali_day = race_day - timedelta(days=1)
-        is_completed = True if historical else race_day < ref
-        is_next = (not historical) and entry["offset_weeks"] == 0
+        is_completed = True if historical else (False if future else race_day < ref)
+        is_next = (not historical) and (
+            entry["round"] == 1 if future else entry["offset_weeks"] == 0
+        )
 
         events.append(
             {
@@ -307,7 +314,7 @@ def get_event_schedule(year: int | None = None) -> str:
     """Get the Formula 1 race calendar including dates, locations, circuits, and upcoming status.
 
     Args:
-        year: Optional season year. Omit or pass the current/upcoming year for the active rolling schedule.
+        year: Optional season year. Omit or pass the current year for the active rolling schedule.
     """
     ref, events = _build_events(year)
     public_events = [_public_event(ev) for ev in events]
