@@ -4,8 +4,9 @@
 # with parent_id="no-op" that the OpenAI tracing backend rejects (HTTP 400, dropped batches).
 
 import asyncio
-import os
+import sys
 from datetime import timedelta
+from pathlib import Path
 
 from agents.mcp import MCPServerStdio
 from temporalio.client import Client
@@ -21,22 +22,15 @@ from f1_expert_agent import F1ExpertAgentWorkflow, F1ExpertServiceHandler
 F1_EXPERT_TASK_QUEUE = "f1-expert-agent-tq"
 MCP_SERVER_NAME = "f1-data"
 
-F1_MCP_SERVER_HOME = os.environ.get(
-    "F1_MCP_SERVER_HOME",
-    os.path.expanduser("~/Projects/Temporal/AI/MCP/f1-mcp-server"),
-)
+F1_MCP_SERVER_SCRIPT = str(Path(__file__).with_name("f1_mcp_server.py"))
 
 
 def _f1_server_factory() -> MCPServerStdio:
-    launch = (
-        f"source {F1_MCP_SERVER_HOME}/.venv/bin/activate"
-        f" && node {F1_MCP_SERVER_HOME}/build/index.js"
-    )
     return MCPServerStdio(
         name=MCP_SERVER_NAME,
         params={
-            "command": "bash",
-            "args": ["-c", launch],
+            "command": sys.executable,
+            "args": [F1_MCP_SERVER_SCRIPT],
         },
         cache_tools_list=True,
     )

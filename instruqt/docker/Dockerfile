@@ -1,6 +1,6 @@
 # ABOUTME: Sandbox image for the Durable AI Agents Webinar.
-# Bakes in: Python 3.10 + uv, Node.js 20, Temporal CLI, the three webinar
-# modules and their Python deps, F1 MCP server, FastF1 cache, mitmproxy,
+# Bakes in: Python 3.10 + uv, Temporal CLI, the three webinar modules and
+# their Python deps (including the bundled F1 MCP server), mitmproxy,
 # the network control panel, and code-server.
 #
 # Build context must be the ai-agents-webinar repository root.
@@ -12,7 +12,6 @@ FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV WORKSPACE=/opt/workshop
-ENV F1_MCP_HOME=/opt/f1-mcp-server
 ENV PYTHONUNBUFFERED=1
 
 # ── 1. System packages ────────────────────────────────────────────────────────
@@ -42,54 +41,26 @@ RUN echo "deb http://us-central1.gce.archive.ubuntu.com/ubuntu jammy main restri
 # ── 2. uv ─────────────────────────────────────────────────────────────────────
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 
-# ── 3. Node.js 20 ─────────────────────────────────────────────────────────────
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# ── 4. Temporal CLI ───────────────────────────────────────────────────────────
+# ── 3. Temporal CLI ───────────────────────────────────────────────────────────
 RUN curl -sSf https://temporal.download/cli.sh | sh \
     && ln -sf /root/.temporalio/bin/temporal /usr/local/bin/temporal
 
 ENV PATH="${PATH}:/root/.temporalio/bin"
 
-# ── 5. Webinar source ─────────────────────────────────────────────────────────
+# ── 4. Webinar source ─────────────────────────────────────────────────────────
 # Each module has an exercise/ and a completed solution/ subfolder.
 COPY demo1-native-temporal-ai-agent/ /opt/workshop/demo1-native-temporal-ai-agent/
 COPY demo2-human-in-the-loop/ /opt/workshop/demo2-human-in-the-loop/
 COPY demo3-multi-agent/ /opt/workshop/demo3-multi-agent/
 
-# ── 6. Python deps (exercise/ and solution/ each need their own) ───────────────
+# ── 5. Python deps (exercise/ and solution/ each need their own) ───────────────
 RUN for demo in demo1-native-temporal-ai-agent demo2-human-in-the-loop demo3-multi-agent; do \
         for variant in exercise solution; do \
             (cd "/opt/workshop/${demo}/${variant}" && uv sync); \
         done; \
     done
 
-# ── 7. F1 MCP server (pinned commit) ──────────────────────────────────────────
-# COMMIT PIN: Update this SHA before each workshop by running:
-#   git ls-remote https://github.com/rakeshgangwar/f1-mcp-server HEAD
-ARG F1_MCP_COMMIT=73b95ecf75fcabbd25c68c3a57e784e529beb421
-
-RUN git clone https://github.com/rakeshgangwar/f1-mcp-server.git "${F1_MCP_HOME}" \
-    && cd "${F1_MCP_HOME}" \
-    && git checkout "${F1_MCP_COMMIT}" \
-    && sed -i "s|fastf1.Cache.enable_cache.*|import os\n_cache_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache')\nos.makedirs(_cache_dir, exist_ok=True)\nfastf1.Cache.enable_cache(_cache_dir)|" python/f1_data.py \
-    && npm install \
-    && npm run build \
-    && python3 -m venv .venv \
-    && .venv/bin/pip install --upgrade pip \
-    && .venv/bin/pip install fastf1 pandas numpy
-
-ENV F1_MCP_SERVER_HOME=/opt/f1-mcp-server
-
-# ── 8. Pre-warm FastF1 cache ──────────────────────────────────────────────────
-COPY instruqt/docker/warmup_f1_cache.py /tmp/warmup_f1_cache.py
-RUN mkdir -p "${F1_MCP_HOME}/cache" \
-    && "${F1_MCP_HOME}/.venv/bin/python" /tmp/warmup_f1_cache.py || echo "FastF1 cache warm failed (non-fatal)"
-
-# ── 9. mitmproxy + CA cert ────────────────────────────────────────────────────
+# ── 6. mitmproxy + CA cert ────────────────────────────────────────────────────
 RUN python3 -m venv /opt/mitmproxy-venv \
     && /opt/mitmproxy-venv/bin/pip install --upgrade pip \
     && /opt/mitmproxy-venv/bin/pip install mitmproxy flask \
@@ -109,32 +80,30 @@ RUN mitmdump --listen-port 8889 --set block_global=false & \
         done; \
     done
 
-# ── 10. Network control panel ─────────────────────────────────────────────────
+# ── 7. Network control panel ─────────────────────────────────────────────────
 RUN mkdir -p /opt/proxy/static
 COPY instruqt/docker/proxy/toggle_addon.py /opt/proxy/toggle_addon.py
 COPY instruqt/docker/proxy/controlpanel.py /opt/proxy/controlpanel.py
 COPY instruqt/docker/proxy/state.json      /opt/proxy/state.json
 COPY instruqt/docker/proxy/static/         /opt/proxy/static/
 
-# ── 11. code-server ───────────────────────────────────────────────────────────
+# ── 8. code-server ───────────────────────────────────────────────────────────
 RUN curl -fsSL https://code-server.dev/install.sh | sh \
     && mkdir -p /root/.local/share/code-server/User \
     && printf '{\n    "workbench.colorTheme": "Default Dark+",\n    "workbench.startupEditor": "none",\n    "security.workspace.trust.enabled": false,\n    "editor.fontSize": 14,\n    "editor.tabSize": 4,\n    "workbench.activityBar.visible": false\n}\n' \
        > /root/.local/share/code-server/User/settings.json
 
-# ── 12. Shell environment ─────────────────────────────────────────────────────
+# ── 9. Shell environment ─────────────────────────────────────────────────────
 RUN echo '' >> /etc/bash.bashrc \
     && echo '# Workshop environment' >> /etc/bash.bashrc \
     && echo 'export PATH=$PATH:/root/.temporalio/bin:/usr/local/bin' >> /etc/bash.bashrc \
     && echo 'export TEMPORAL_ADDRESS="127.0.0.1:7233"' >> /etc/bash.bashrc \
-    && echo 'export F1_MCP_SERVER_HOME=/opt/f1-mcp-server' >> /etc/bash.bashrc \
     && echo 'export PYTHONUNBUFFERED=1' >> /etc/bash.bashrc \
     && echo 'export HTTP_PROXY="http://127.0.0.1:8888"' >> /etc/bash.bashrc \
     && echo 'export HTTPS_PROXY="http://127.0.0.1:8888"' >> /etc/bash.bashrc \
     && echo 'export NO_PROXY="127.0.0.1,localhost"' >> /etc/bash.bashrc \
     && echo 'export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' >> /etc/bash.bashrc \
     && echo 'export REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt' >> /etc/bash.bashrc \
-    && echo 'export NODE_EXTRA_CA_CERTS="/root/.mitmproxy/mitmproxy-ca-cert.pem"' >> /etc/bash.bashrc \
     && echo '[ -f /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion' >> /etc/bash.bashrc
 
 RUN echo '' >> /root/.bashrc \

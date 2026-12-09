@@ -164,13 +164,3 @@ temporal operator nexus endpoint create \
 
 # 7. Mint a learner-scoped LiteLLM key and expose it as OpenAI-compatible env.
 mint_litellm_token
-
-# 8. Re-run the standalone cache helper baked into the image. This is
-# asynchronous and non-fatal because the image already includes a warm cache.
-if [ -f /tmp/warmup_f1_cache.py ]; then
-    nohup "${F1_MCP_HOME}/.venv/bin/python" /tmp/warmup_f1_cache.py \
-        > /tmp/f1-cache-warm.log 2>&1 &
-    echo "FastF1 background cache warm started (see /tmp/f1-cache-warm.log)"
-else
-    echo "FastF1 cache helper not found; retaining the cache baked into the image." >&2
-fi

@@ -23,7 +23,6 @@ The accompanying webinar deck is available at
 - [`uv`](https://docs.astral.sh/uv/)
 - [Temporal CLI](https://docs.temporal.io/cli)
 - An OpenAI API key exposed as `OPENAI_API_KEY`
-- Node.js 18+ and the F1 MCP server for modules 2 and 3
 
 ## Run a module locally
 
@@ -52,26 +51,13 @@ The module READMEs contain their exact worker layout, prompts, and setup steps.
 Open the Temporal Web UI at [http://localhost:8233](http://localhost:8233) to
 inspect workflow histories while the examples run.
 
-## F1 MCP server (modules 2 and 3)
+## Bundled F1 MCP server (modules 2 and 3)
 
-The human-in-the-loop and multi-agent modules use the
-[`f1-mcp-server`](https://github.com/rakeshgangwar/f1-mcp-server) as a local
-subprocess. Install it once:
-
-```bash
-git clone https://github.com/rakeshgangwar/f1-mcp-server.git
-cd f1-mcp-server
-npm install
-npm run build
-uv venv
-source .venv/bin/activate
-uv pip install fastf1 pandas numpy
-deactivate
-export F1_MCP_SERVER_HOME="$PWD"
-```
-
-Persist `F1_MCP_SERVER_HOME` in your shell profile if you plan to run the
-modules repeatedly.
+The human-in-the-loop and multi-agent modules include a self-contained Python
+MCP server (`f1_mcp_server.py`) that the worker launches automatically over
+`stdio`. It generates a rolling Formula 1 race schedule anchored to today's
+date, along with results, driver profiles, standings, and telemetry, so upcoming
+races are always in the immediate future without external dependencies.
 
 ## Instruqt course
 

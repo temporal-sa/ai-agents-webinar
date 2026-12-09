@@ -54,7 +54,6 @@ Each specialist has its own internal toolkit (weather APIs / F1 MCP). The orches
 - **uv** — `brew install uv` on macOS
 - **Temporal CLI** — `brew install temporal` on macOS
 - **OpenAI API key** — `export OPENAI_API_KEY=sk-...`
-- **F1 MCP server** — installed locally and reachable via `F1_MCP_SERVER_HOME`. See the [shared installation instructions](../README.md#f1-mcp-server-modules-2-and-3).
 
 ## Running
 
