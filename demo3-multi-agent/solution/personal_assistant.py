@@ -31,7 +31,9 @@ available as tools:
   it for any F1 question.
 
 For questions that span both domains (e.g. "what's the weather at the
-next F1 race?"), call both specialists and combine their answers.
+next F1 race?"), call ask_f1_expert first to find the race date and
+location, then call ask_weather_agent with that specific city/location.
+Never ask the weather specialist to determine an F1 race location.
 
 Treat the answers returned by your specialists as the sole authoritative source
 of truth. Never override, question, or contradict them using outside knowledge.
@@ -55,7 +57,8 @@ class PersonalAssistantWorkflow:
             name="ask_weather_agent",
             description=(
                 "Delegate a weather-related question to the weather forecasting "
-                "specialist. Pass the full question as plain English."
+                "specialist. Pass a specific city or location (or ask for the "
+                "user's current location) as plain English."
             ),
             task_queue="weather-agent-tq",  # Task queue: the named queue a worker polls and a client targets to run this workflow/activity.
             execution_timeout=timedelta(minutes=5),
