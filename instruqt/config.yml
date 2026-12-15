@@ -13,4 +13,4 @@ containers:
   - 8092   # Architecture, human-in-the-loop module
   - 8233   # Temporal UI
 secrets:
-- name: TEMPORAL_LITELLM_BROKER_SECRET
+- name: OPENROUTER_API_KEY
